@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculator</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    background: #000;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .calc {
+    width: min(92vw, 360px);
+    background: #000;
+    padding: 20px 16px 28px;
+  }
+  .display {
+    min-height: 120px;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end;
+    padding: 0 8px 12px;
+    overflow: hidden;
+  }
+  .expr { color: #8e8e93; font-size: 22px; min-height: 28px; word-break: break-all; text-align: right; }
+  .result { color: #fff; font-size: 72px; font-weight: 300; line-height: 1.05; word-break: break-all; text-align: right; }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  button {
+    border: none; cursor: pointer;
+    height: 72px; border-radius: 50%;
+    font-size: 30px; font-weight: 400;
+    font-family: inherit;
+    transition: filter .12s, transform .05s;
+  }
+  button:active { filter: brightness(1.5); transform: scale(.96); }
+  .num { background: #333; color: #fff; }
+  .fn  { background: #a5a5a5; color: #000; font-size: 26px; }
+  .op  { background: #f1a33c; color: #fff; font-size: 34px; }
+  .op.active { background: #fff; color: #f1a33c; }
+  .zero { grid-column: span 2; border-radius: 40px; text-align: left; padding-left: 28px; }
+</style>
+</head>
+<body>
+<div class="calc">
+  <div class="display">
+    <div class="expr" id="expr"></div>
+    <div class="result" id="result">0</div>
+  </div>
+  <div class="keys">
+    <button class="fn" onclick="clearAll()" id="ac">AC</button>
+    <button class="fn" onclick="toggleSign()">+/−</button>
+    <button class="fn" onclick="percent()">%</button>
+    <button class="op" data-op="/" onclick="setOp('/')">÷</button>
+
+    <button class="num" onclick="digit('7')">7</button>
+    <button class="num" onclick="digit('8')">8</button>
+    <button class="num" onclick="digit('9')">9</button>
+    <button class="op" data-op="*" onclick="setOp('*')">×</button>
+
+    <button class="num" onclick="digit('4')">4</button>
+    <button class="num" onclick="digit('5')">5</button>
+    <button class="num" onclick="digit('6')">6</button>
+    <button class="op" data-op="-" onclick="setOp('-')">−</button>
+
+    <button class="num" onclick="digit('1')">1</button>
+    <button class="num" onclick="digit('2')">2</button>
+    <button class="num" onclick="digit('3')">3</button>
+    <button class="op" data-op="+" onclick="setOp('+')">+</button>
+
+    <button class="num zero" onclick="digit('0')">0</button>
+    <button class="num" onclick="dot()">.</button>
+    <button class="op" onclick="equals()">=</button>
+  </div>
+</div>
+
+<script>
+let current = "0";      // screen e ja dekhacche
+let previous = null;    // ager number
+let operator = null;    // + - * /
+let waiting = false;    // notun number er jonno wait
+
+const resultEl = document.getElementById("result");
+const exprEl = document.getElementById("expr");
+const acEl = document.getElementById("ac");
+const symbols = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+
+function fmt(n) {
+  if (!isFinite(n)) return "Error";
+  let s = String(Math.round(n * 1e10) / 1e10);
+  if (s.includes("e")) return n.toExponential(5);
+  let [i, d] = s.split(".");
+  i = Number(i).toLocaleString("en-US");
+  return d ? i + "." + d : i;
+}
+function show() {
+  resultEl.textContent = current === "Error" ? "Error" : fmt(parseFloat(current));
+  resultEl.style.fontSize = resultEl.textContent.length > 9 ? "48px" : "72px";
+  exprEl.textContent = previous !== null && operator
+    ? fmt(previous) + " " + symbols[operator] : "";
+  acEl.textContent = current !== "0" || previous !== null ? "C" : "AC";
+  document.querySelectorAll(".op[data-op]").forEach(b =>
+    b.classList.toggle("active", waiting && b.dataset.op === operator));
+}
+function digit(d) {
+  if (waiting || current === "Error") { current = d; waiting = false; }
+  else current = current === "0" ? d : (current.replace(/[-.]/g,"").length < 12 ? current + d : current);
+  show();
+}
+function dot() {
+  if (waiting) { current = "0."; waiting = false; }
+  else if (!current.includes(".")) current += ".";
+  show();
+}
+function calc(a, b, op) {
+  if (op === "+") return a + b;
+  if (op === "-") return a - b;
+  if (op === "*") return a * b;
+  if (op === "/") return b === 0 ? NaN : a / b;
+}
+function setOp(op) {
+  const val = parseFloat(current);
+  if (previous !== null && operator && !waiting) {
+    const r = calc(previous, val, operator);
+    current = String(r); previous = r;
+  } else previous = val;
+  operator = op; waiting = true; show();
+}
+function equals() {
+  if (previous === null || !operator) return;
+  const r = calc(previous, parseFloat(current), operator);
+  exprEl.textContent = fmt(previous) + " " + symbols[operator] + " " + fmt(parseFloat(current)) + " =";
+  current = isNaN(r) ? "Error" : String(r);
+  previous = null; operator = null; waiting = true;
+  show();
+  exprEl.textContent = exprEl.textContent; // expression rekhe dao
+}
+function clearAll() {
+  if (current !== "0" && !waiting) { current = "0"; }
+  else { current = "0"; previous = null; operator = null; waiting = false; }
+  show();
+}
+function toggleSign() { current = String(parseFloat(current) * -1); show(); }
+function percent() { current = String(parseFloat(current) / 100); show(); }
+
+document.addEventListener("keydown", e => {
+  if (/[0-9]/.test(e.key)) digit(e.key);
+  else if (e.key === ".") dot();
+  else if (["+","-","*","/"].includes(e.key)) setOp(e.key);
+  else if (e.key === "Enter" || e.key === "=") equals();
+  else if (e.key === "Escape") clearAll();
+  else if (e.key === "%") percent();
+  else if (e.key === "Backspace") {
+    current = current.length > 1 ? current.slice(0, -1) : "0"; show();
+  }
+});
+show();
+</script>
+</body>
+</html>
